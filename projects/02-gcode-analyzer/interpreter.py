@@ -1,7 +1,18 @@
 """Modal interpreter: G-code text -> moves, events and issues (see model.py)."""
 
 from geometry import arc_from_centre, arc_from_radius
-from model import Dwell, Issue, Move, Point, Program, ProgramEnd, SpindleChange, ToolChange
+from model import (
+    Dwell,
+    Issue,
+    LengthComp,
+    Move,
+    Point,
+    Program,
+    ProgramEnd,
+    ProgramStop,
+    SpindleChange,
+    ToolChange,
+)
 from tokenizer import Word, split_words, strip_comments
 
 MOTION = {"G0": "rapid", "G1": "linear", "G2": "arc_cw", "G3": "arc_ccw"}
@@ -22,7 +33,7 @@ GROUPS = {
 }
 SUPPORTED = {
     *MOTION, "G4", "G17", "G20", "G21", "G40", "G43", "G49", "G80", "G90", "G91", "G91.1", "G94",
-    *WORK_OFFSETS, "M2", "M3", "M4", "M5", "M6", "M8", "M9", "M30",
+    *WORK_OFFSETS, "M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M30",
 }
 # Unsupported codes that do not change what the axis words of their block mean.
 KEEPS_MOTION = {"G18", "G19", "G41", "G42", "G61", "G64", "G93", "G95", "G98", "G99"}
@@ -206,6 +217,7 @@ class Interpreter:
                 self.length_comp = code == "G43"
                 h = args.pop("H", None)
                 self.h = self.integer(h) if h and code == "G43" else None
+                self.program.events.append(LengthComp(self.line, self.length_comp, self.h))
 
         if "F" in args:
             value = args.pop("F").value
@@ -235,10 +247,13 @@ class Interpreter:
         if command or speed:
             self.program.events.append(SpindleChange(self.line, self.spindle, self.speed))
 
-        if "M8" in codes:
+        if "M7" in codes or "M8" in codes:
             self.coolant = True
         if "M9" in codes:
             self.coolant = False
+        for code in codes:
+            if code in ("M0", "M1"):
+                self.program.events.append(ProgramStop(self.line, code))
 
     def tool_change(self):
         if self.next_tool is None:

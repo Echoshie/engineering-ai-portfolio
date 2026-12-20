@@ -3,7 +3,7 @@
 import pytest
 
 from interpreter import interpret
-from model import Dwell, Point, ProgramEnd, SpindleChange, ToolChange
+from model import Dwell, LengthComp, Point, ProgramEnd, ProgramStop, SpindleChange, ToolChange
 
 # Known start at (0, 0, 0), metric, absolute, feed set.
 HEAD = "G21 G90 G17\nG0 X0 Y0 Z0\nF100\n"
@@ -32,6 +32,7 @@ def test_clean_program():
     assert program.events == [
         ToolChange(4, 2, None),
         SpindleChange(5, "cw", 3000),
+        LengthComp(7, True, 2),
         SpindleChange(9, "off", 3000),
         ProgramEnd(10, "M30"),
     ]
@@ -195,3 +196,9 @@ def test_program_end():
 
 def test_offsets_outside_an_arc_are_reported():
     assert codes(run("G1 X1 I5")) == ["unsupported_word"]
+
+
+def test_program_stops_and_mist_coolant_are_supported():
+    program = run("M7\nG1 X1\nM0\nM1")
+    assert not program.issues and program.moves[-1].coolant
+    assert program.events[:2] == [ProgramStop(6, "M0"), ProgramStop(7, "M1")]

@@ -64,7 +64,20 @@ class ProgramEnd:
     code: str  # "M2" or "M30"
 
 
-Event = ToolChange | Dwell | SpindleChange | ProgramEnd
+@dataclass(frozen=True)
+class LengthComp:
+    line: int
+    active: bool  # True for G43, False for G49
+    h: int | None
+
+
+@dataclass(frozen=True)
+class ProgramStop:
+    line: int
+    code: str  # "M0" or "M1", the machine waits for the operator
+
+
+Event = ToolChange | Dwell | SpindleChange | LengthComp | ProgramStop | ProgramEnd
 
 
 @dataclass(frozen=True)

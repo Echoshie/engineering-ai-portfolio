@@ -1,8 +1,8 @@
 # G-code analyzer MCP server
 
-In progress. Step 1 is done: a parser and modal interpreter for Fanuc-style 3-axis
-milling programs, with the [LinuxCNC G-code docs](https://linuxcnc.org/docs/html/gcode.html)
-as the written reference. Time estimate, risk rules and the MCP server are not built yet.
+In progress. A parser and modal interpreter for Fanuc-style 3-axis milling programs
+([LinuxCNC G-code docs](https://linuxcnc.org/docs/html/gcode.html) as the written reference),
+a time estimate and risk rules are done. The MCP server is not built yet.
 
 ## Setup (Windows)
 
@@ -16,15 +16,20 @@ python -m venv .venv
 
 ```python
 from interpreter import interpret
+from machine import load_machine
+from risks import check_risks
+from timing import estimate_time
 
 program = interpret(text, skip_block_delete=False)
-program.moves, program.events, program.issues, program.incomplete
+machine = load_machine("machine_example.json")
+estimate = estimate_time(program, machine)  # .timed_s, .per_tool, .untimed, .complete
+report = check_risks(program, machine)      # .risks, .unchecked, .complete
 ```
 
 ## Supported
 
 G0-G3 (XY arcs with I/J or R, helical Z), G4, G17, G20/G21, G90/G91, G91.1, G94,
-G40, G43/G49, G80, G54-G59 (noted only), T, M6, S, F, M3/M4/M5, M8/M9, M2/M30.
+G40, G43/G49, G80, G54-G59 (noted only), T, M6, S, F, M0/M1, M3/M4/M5, M7/M8/M9, M2/M30.
 
 Anything else is reported as an issue. `program.incomplete` is then True.
 
@@ -39,3 +44,34 @@ Anything else is reported as an issue. `program.incomplete` is then True.
   LinuxCNC always reads `P` as seconds.
 - Work offset and tool length values are not applied.
 - G41/G42 moves keep the programmed path, without compensation.
+
+## Machine profile
+
+See `machine_example.json` (illustrative values, not a real machine). `travel_mm` is
+optional. It is compared with **work coordinates**, because the program does not tell where
+the work offset sits in the machine. Enter the limits relative to the work zero.
+
+## Time estimate
+
+- Cutting: path length (including helical Z) / feed, capped at the machine maximum.
+- Rapid: all axes move at once, so the longest axis travel / rapid rate.
+- Plus dwells and a fixed tool change time. Motion to the change position is not included.
+- No acceleration model, so real cycle times are longer. M0/M1 waiting is not included.
+- Moves that cannot be timed are listed in `untimed`, and `complete` is False. This is
+  normal for the first moves of a program and after a tool change.
+
+## Risk checks
+
+G0 into the stock, low G0 XY move over the stock, cutting with spindle off or without feed,
+cutting after M6 without a new G43, H not matching the tool, travel, feed and spindle
+limits, missing program end. A check that needs an unknown position is listed in `unchecked`.
+
+Limits of these checks:
+
+- The stock is not updated as material is removed: a G0 inside an already machined pocket
+  is reported (false positive).
+- The tool is a point. Its diameter is ignored, so near misses at the stock sides are missed.
+- G0 is checked as a straight line. Controls with non-interpolated rapids follow another path.
+- Touching the stock box counts as entering it. A straight upward G0 is treated as a safe
+  retract.
+- Spindle, feed and G43 risks are reported at the first move of each affected run.

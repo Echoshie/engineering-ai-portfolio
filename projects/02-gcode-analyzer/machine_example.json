@@ -1,0 +1,9 @@
+{
+  "rapid_mm_min": 24000,
+  "tool_change_s": 6,
+  "max_feed_mm_min": 10000,
+  "max_spindle_rpm": 12000,
+  "clearance_mm": 5,
+  "stock_mm": { "x": [0, 100], "y": [0, 80], "z": [-20, 0] },
+  "travel_mm": { "x": [-200, 300], "y": [-150, 250], "z": [-100, 200] }
+}
