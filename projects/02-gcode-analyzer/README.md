@@ -2,7 +2,7 @@
 
 In progress. A parser and modal interpreter for Fanuc-style 3-axis milling programs
 ([LinuxCNC G-code docs](https://linuxcnc.org/docs/html/gcode.html) as the written reference),
-a time estimate and risk rules are done. The MCP server is not built yet.
+a time estimate, risk rules and an MCP server that lets Claude call them.
 
 ## Setup (Windows)
 
@@ -12,7 +12,37 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-## Usage
+## MCP server
+
+`server.py` runs over stdio. Register it with Claude Code from any terminal. Replace
+`<repo>` with the folder of this repository and `<nc-folder>` with the full path of the
+folder that holds your NC files (quote paths that contain spaces):
+
+```
+claude mcp add gcode-analyzer -e GCODE_DIR=<nc-folder> -- <repo>\projects\02-gcode-analyzer\.venv\Scripts\python.exe <repo>\projects\02-gcode-analyzer\server.py
+```
+
+Without `-e GCODE_DIR=...` the server reads the `examples/` folder. Then ask, for
+example: "Analyze risky_plate.nc and list its risks."
+
+| Tool | Returns |
+|---|---|
+| `analyze_program(file, profile)` | Time breakdown, time per tool, risk and issue counts |
+| `list_risks(file, profile, offset, limit)` | Risks by line (paged), checks that could not be done |
+| `list_tool_changes(file, profile, offset, limit)` | M6 tool changes and their total time |
+
+`profile` is optional: a machine JSON file in the same folder. The default is
+`machine_example.json`, which does not describe a real machine.
+
+File access: only `.nc .tap .gcode .ngc .txt` programs and `.json` profiles inside
+`GCODE_DIR`, up to 2 MB. Absolute paths, `..` and links that leave the folder are rejected.
+Issue messages can quote short pieces of the file, so treat them as data.
+
+`examples/` holds two **synthetic** programs written for this project:
+`clean_plate.nc` (no risk found) and `risky_plate.nc` (deliberate mistakes). Do not run
+either on a machine.
+
+## Python usage
 
 ```python
 from interpreter import interpret
