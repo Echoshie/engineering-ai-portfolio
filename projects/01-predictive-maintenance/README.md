@@ -1,0 +1,77 @@
+# 01 - Predictive maintenance (AI4I 2020)
+
+Binary classification of `Machine failure` on the UCI AI4I 2020 dataset.
+
+**The dataset is synthetic.** The scores below do not show that any of these models
+would work on a real machine.
+
+## Data
+
+- [AI4I 2020 Predictive Maintenance Dataset](https://doi.org/10.24432/C5HS5C), UCI Machine
+  Learning Repository, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- 10,000 rows, 14 columns, 339 failures (3.39 %). Not committed to this repo.
+
+## Run (Windows, Python 3.13)
+
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python download_data.py
+.venv\Scripts\python train.py
+.venv\Scripts\python -m pytest
+```
+
+The dataset test is skipped until the data has been downloaded.
+
+## Method
+
+- Inputs: `Type`, air and process temperature, rotational speed, torque, tool wear.
+- Excluded: `UDI`, `Product ID`, and the failure-mode flags `TWF`, `HDF`, `PWF`, `OSF`,
+  `RNF` (they describe the failure itself, so using them leaks the target).
+- Engineered features: `temp_diff` = process - air temperature, `power` = torque x angular
+  speed (W), `wear_torque` = tool wear x torque.
+- Stratified 80/20 holdout (8000 train with 271 failures, 2000 test with 68), seed 42.
+- Stratified 5-fold CV on the training set. Preprocessing is fitted inside the pipelines.
+- Model selection: mean CV PR-AUC. Decision threshold: maximises F1 on the out-of-fold
+  training predictions (the dummy stays at 0.5). The holdout is used for neither.
+- No hyperparameter search. Logistic regression uses balanced class weights.
+
+## Results
+
+| Model | Features | CV PR-AUC (mean ± std) | Test PR-AUC | Threshold | Precision | Recall | F1 | MCC | TN / FP / FN / TP |
+|---|---|---|---|---|---|---|---|---|---|
+| Dummy | raw | 0.034 ± 0.000 | 0.034 | 0.500 | 0.000 | 0.000 | 0.000 | 0.000 | 1932 / 0 / 68 / 0 |
+| Logistic regression | raw | 0.441 ± 0.030 | 0.382 | 0.879 | 0.379 | 0.368 | 0.373 | 0.351 | 1891 / 41 / 43 / 25 |
+| Random forest | raw | 0.773 ± 0.023 | 0.792 | 0.290 | 0.732 | 0.765 | 0.748 | 0.739 | 1913 / 19 / 16 / 52 |
+| HistGradientBoosting | raw | 0.804 ± 0.037 | 0.848 | 0.271 | 0.823 | 0.750 | 0.785 | 0.778 | 1921 / 11 / 17 / 51 |
+| Dummy | engineered | 0.034 ± 0.000 | 0.034 | 0.500 | 0.000 | 0.000 | 0.000 | 0.000 | 1932 / 0 / 68 / 0 |
+| Logistic regression | engineered | 0.459 ± 0.042 | 0.430 | 0.922 | 0.532 | 0.368 | 0.435 | 0.426 | 1910 / 22 / 43 / 25 |
+| **Random forest** | **engineered** | **0.900 ± 0.021** | **0.895** | **0.467** | **0.965** | **0.809** | **0.880** | **0.880** | **1930 / 2 / 13 / 55** |
+| HistGradientBoosting | engineered | 0.885 ± 0.025 | 0.904 | 0.347 | 0.949 | 0.824 | 0.882 | 0.880 | 1929 / 3 / 12 / 56 |
+
+Selected by CV: random forest with engineered features. HistGradientBoosting scores slightly
+higher on the holdout, but choosing it for that reason would be selecting on test data. With
+only 68 test failures, differences this small are not meaningful.
+
+## Label quirks
+
+| Flag | TWF | HDF | PWF | OSF | RNF |
+|---|---|---|---|---|---|
+| Rows | 46 | 115 | 95 | 98 | 19 |
+
+- 9 rows have `Machine failure` = 1 but no failure-mode flag.
+- 18 rows have `RNF` = 1 but `Machine failure` = 0, so most "random failures" are not
+  counted in the target.
+
+The target is used as published; no rows are relabelled or dropped.
+
+## Limitations
+
+- The engineered features mirror the rules of the synthetic generator (temperature
+  difference for heat dissipation, power for power failure, wear x torque for overstrain).
+  Their large gain likely comes from knowing how the data was made and does not imply
+  real-world validity.
+- The decision threshold is tuned on only 271 training failures, so it is not very stable.
+- Random and tool-wear failures are largely stochastic in the generator, which limits
+  achievable recall.
+- One holdout split and one seed; no probability calibration.
