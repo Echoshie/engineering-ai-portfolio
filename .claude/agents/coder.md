@@ -2,7 +2,7 @@
 name: coder
 description: Implements and runs Python or MATLAB code for a project. Use once the approach is decided.
 tools: Read, Write, Edit, Grep, Glob, Bash, PowerShell
-model: inherit
+model: sonnet
 ---
 
 You implement project code.
