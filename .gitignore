@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Data and model artifacts
+data/
+*.joblib
+*.pkl
+
+# MATLAB
+*.asv
+*.mex*
+slprj/
+
+# CAD / CAE temporary files
+~$*
+*.bak
+*.swp
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# OS
+Thumbs.db
+.DS_Store
