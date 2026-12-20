@@ -27,6 +27,9 @@ slprj/
 .env.*
 .claude/settings.local.json
 
+# Private career context, imported by CLAUDE.md
+PERSONAL.md
+
 # OS
 Thumbs.db
 .DS_Store

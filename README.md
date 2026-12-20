@@ -28,3 +28,5 @@ projects/         one folder per project, each with its own README
 | Project | Description |
 |---|---|
 | [Agent Dashboard](projects/00-agent-dashboard) | Local web app to watch and talk to Claude Code agents |
+
+See [ROADMAP.md](ROADMAP.md) for what comes next and [SKILLS.md](SKILLS.md) for the skills used.
