@@ -110,21 +110,31 @@ def predict_udi(udi: int, artifact: dict | None = None) -> dict:
     return result
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+def build_parser(description: str) -> argparse.ArgumentParser:
+    """Parser with the machine-state options, shared with report.py."""
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     parser.add_argument("--udi", type=int, help="dataset row; replaces all other inputs")
     parser.add_argument("--type", help="product quality: L, M or H")
     for name, column in list(INPUTS.items())[1:]:
         parser.add_argument(f"--{name}", help=column)
-    values = vars(parser.parse_args(argv))
+    return parser
+
+
+def predict_args(values: dict) -> dict:
+    """Predict from parsed options: either udi or the explicit inputs."""
+    values = dict(values)
     udi = values.pop("udi")
+    if udi is None:
+        return predict(values)
+    if any(v is not None for v in values.values()):
+        raise ValueError("use either --udi or the explicit inputs, not both")
+    return predict_udi(udi)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser(__doc__)
     try:
-        if udi is None:
-            result = predict(values)
-        elif any(v is not None for v in values.values()):
-            raise ValueError("use either --udi or the explicit inputs, not both")
-        else:
-            result = predict_udi(udi)
+        result = predict_args(vars(parser.parse_args(argv)))
     except (ValueError, FileNotFoundError) as error:
         parser.error(str(error))  # message on stderr, exit code 2
     print(json.dumps(result, indent=2, allow_nan=False))

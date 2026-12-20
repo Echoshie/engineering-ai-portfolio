@@ -107,6 +107,40 @@ A test confirms that these rules equal the flags in all 10,000 rows, with no fal
   nominally 200-240 min (the labelled rows span 198-253 min).
 - Random failures (RNF) cannot be diagnosed, so there is no check for them.
 
+## Report agent
+
+`report.py` writes a short Markdown maintenance report for one machine state. It takes the
+same inputs as `predict.py`, runs the prediction, and sends the JSON to headless
+[Claude Code](https://claude.com/claude-code) (`claude -p`), which only writes the text.
+It needs the `claude` CLI, logged in, and each run uses your plan quota. If `ANTHROPIC_API_KEY`
+is set, Claude Code uses that key instead and the run is billed to the API.
+
+```powershell
+.venv\Scripts\python report.py --udi 4852
+.venv\Scripts\python report.py --udi 9175 --model sonnet --out report.md
+```
+
+Example output: [docs/example_report.md](docs/example_report.md). The system prompt is in
+[prompts/report_system.md](prompts/report_system.md).
+
+The call has no tools, one turn, a 120 s timeout, and runs in an empty directory in safe
+mode, so it loads no CLAUDE.md, user settings, user hooks or MCP servers. Settings and hooks
+managed by an organization still apply.
+
+Guardrail, checked in code before anything is printed:
+
+- The four sections (Summary, Likely cause, Recommended actions, Uncertainty) exist, in
+  order and not empty.
+- Every number written in digits is a JSON value (or its absolute value), rounded to the
+  written digits with at most 1 % error. Only `relative_margin` may appear as a percentage.
+
+If a check fails, it retries once, then exits non-zero and prints what failed.
+
+Limits: a number check cannot verify wording or reasoning. A grounded number can be attached
+to the wrong quantity or unit, a small integer can match an unrelated value, numbers written
+as words are not checked, and a wrong cause or a bad recommendation passes. Read the report
+against the JSON before acting on it.
+
 ## Label quirks
 
 | Flag | TWF | HDF | PWF | OSF | RNF |
