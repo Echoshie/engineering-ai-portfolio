@@ -33,6 +33,31 @@
       <ol id="feed"></ol>
     </section>
     </div>
+    <section id="chat-panel" aria-labelledby="chat-title">
+      <div class="row">
+        <h2 id="chat-title">Chat</h2>
+        <button id="new-chat" type="button">New chat</button>
+      </div>
+      <div class="row">
+        <label>Agent <select id="chat-agent"></select></label>
+        <label>Model
+          <select id="chat-model">
+            <option value="">Agent default</option>
+            <option value="haiku">haiku</option>
+            <option value="sonnet">sonnet</option>
+            <option value="opus">opus</option>
+          </select>
+        </label>
+      </div>
+      <div id="messages" aria-live="polite"></div>
+      <form id="chat-form">
+        <textarea id="chat-input" rows="3" maxlength="20000" aria-label="Message" placeholder="Message this agent"></textarea>
+        <div class="row">
+          <span class="muted">Each message uses your Claude plan limits.</span>
+          <button id="send" type="submit">Send</button>
+        </div>
+      </form>
+    </section>
   </main>
   <script type="module" src="/static/app.js"></script>
 </body>

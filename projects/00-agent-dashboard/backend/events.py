@@ -44,6 +44,11 @@ class EventLog:
         self.total += added
         return added
 
+    def add(self, event: dict) -> None:
+        """Add an event the hooks cannot report, such as a chat killed from the dashboard."""
+        self.events.append(event)
+        self.total += 1
+
     def since(self, total: int) -> list[dict]:
         """Events added after the log held `total` events."""
         new = min(self.total - total, len(self.events))

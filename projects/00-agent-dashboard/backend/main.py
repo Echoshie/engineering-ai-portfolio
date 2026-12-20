@@ -5,14 +5,18 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
+from typing import Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.datastructures import Headers, MutableHeaders
 
-from . import agents, config
+from . import agents, chat, config
 from .events import EventLog
 from .transcripts import TranscriptReader
 from .tree import build_tree
@@ -56,21 +60,34 @@ app = FastAPI(title="Agent Dashboard", docs_url=None, redoc_url=None, openapi_ur
 LOCAL_NAMES = {"127.0.0.1", "localhost"}
 
 
-@app.middleware("http")
-async def local_requests_only(request: Request, call_next):
+class LocalRequestsOnly:
     """Stop other websites from driving this server through the user's browser.
 
     The Host check blocks DNS rebinding; the Origin check blocks cross-site requests.
     """
-    host = request.headers.get("host", "")
-    origin = request.headers.get("origin")
-    if urlsplit(f"//{host}").hostname not in LOCAL_NAMES:
-        return JSONResponse({"detail": "Invalid host"}, status_code=403)
-    if origin is not None and origin != f"http://{host}":
-        return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
-    return response
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = Headers(scope=scope)
+        host, origin = headers.get("host", ""), headers.get("origin")
+        if urlsplit(f"//{host}").hostname not in LOCAL_NAMES:
+            return await JSONResponse({"detail": "Invalid host"}, 403)(scope, receive, send)
+        if origin is not None and origin != f"http://{host}":
+            return await JSONResponse({"detail": "Cross-origin request blocked"}, 403)(scope, receive, send)
+
+        async def send_uncached(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, send_uncached)
+
+
+app.add_middleware(LocalRequestsOnly)
 
 
 @app.get("/api/agents")
@@ -104,6 +121,65 @@ async def stream_events():
                 yield sse("events", new)
 
     return StreamingResponse(stream(), media_type="text/event-stream")
+
+
+class ChatRequest(BaseModel):
+    agent: str
+    message: str = Field(min_length=1, max_length=20_000)
+    session_id: UUID | None = None
+    model: Literal["haiku", "sonnet", "opus"] | None = None
+
+
+chat_running = False
+stop_chat = asyncio.Event()
+
+
+@app.post("/api/chat/stop")
+async def post_chat_stop():
+    """Stop explicitly: a browser's aborted request does not always reach the server."""
+    stop_chat.set()
+    return {"stopping": chat_running}
+
+
+@app.post("/api/chat")
+async def post_chat(request: ChatRequest):
+    """Run one chat message and stream the answer."""
+    global chat_running
+    known = {a["name"] for a in agents.list_agents(config.REPO_ROOT, config.CLAUDE_HOME) if not a["error"]}
+    if request.agent != "main" and (request.agent not in known or request.agent.startswith("-")):
+        raise HTTPException(404, "Unknown agent")
+    claude = chat.find_claude()
+    if not claude:
+        raise HTTPException(503, "Claude Code was not found on PATH")
+    if chat_running:
+        raise HTTPException(409, "Another chat message is still running")
+
+    command = chat.build_command(
+        claude,
+        None if request.agent == "main" else request.agent,
+        str(request.session_id) if request.session_id else None,
+        request.model,
+    )
+
+    async def stream():
+        # Set here, not above: this body never runs if the client is already gone.
+        global chat_running
+        chat_running = True
+        stop_chat.clear()
+        session_id, done = None, False
+        events = chat.run(command, request.message, config.REPO_ROOT, stop_chat)
+        try:
+            async for event in events:
+                session_id = event.get("session_id") or session_id
+                done = done or event["type"] == "done"
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        finally:
+            if session_id and not done:  # killed, so its own hooks will not report the end
+                event_log.add({"ts": time.time(), "event": "Interrupt", "session_id": session_id, "summary": ""})
+            chat_running = False
+            await events.aclose()
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson")
 
 
 @app.get("/")

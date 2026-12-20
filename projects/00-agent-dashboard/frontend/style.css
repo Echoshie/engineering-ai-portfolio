@@ -100,3 +100,31 @@ button:hover { border-color: var(--accent); }
 .status.running { color: var(--running); }
 .status.done { color: var(--accent); }
 .status.failed { color: var(--failed); }
+
+#chat-panel { display: flex; flex-direction: column; gap: 10px; overflow: hidden; border-right: 0; }
+#chat-panel h2 { margin: 0; }
+#chat-panel > .row:first-child, #chat-form .row { justify-content: space-between; }
+#messages { flex: 1; min-height: 0; overflow: auto; }
+.message { margin-bottom: 12px; }
+.message .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.user .text { padding: 8px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
+.message .facts { white-space: normal; margin-top: 4px; }
+select, textarea {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+select { padding: 3px 4px; }
+textarea { width: 100%; padding: 8px; resize: vertical; }
+#chat-form .muted { font-size: 12px; }
+
+@media (max-width: 1000px) {
+  body { height: auto; }
+  main { display: block; }
+  section { border-right: 0; border-bottom: 1px solid var(--line); }
+  #center { display: block; }
+  #feed-panel { max-height: 60vh; }
+  #messages { min-height: 160px; max-height: 60vh; }
+}
