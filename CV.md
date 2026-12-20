@@ -31,3 +31,18 @@ A language model can write a convincing maintenance report, and it can also inve
 In my predictive maintenance project, Python computes the failure risk and the physical limit checks,
 Claude only writes the text, and code rejects any report with a number that is not in the data (the
 dataset is synthetic, so this shows the method, not performance on a real machine).
+
+## 02 G-code analyzer
+
+**CV bullets**
+- Built an MCP server in Python that lets Claude analyze 3-axis milling G-code: machining time estimate,
+  tool changes and rule-based risk checks (rapids into stock, missing tool length compensation, limits).
+- Wrote a G-code parser and modal interpreter that reports what it cannot time or check, covered by 138
+  automated tests, including regressions for missed risks found in code review.
+
+**LinkedIn draft**
+
+A risk checker that says "no problems found" is dangerous if it silently skipped half of the program.
+I built an MCP server that lets Claude analyze CNC milling programs: Python does the parsing, time
+estimate and risk checks, and every result says what could not be checked. It was tested on synthetic
+programs only, and the time estimate has not yet been compared with a real machine.

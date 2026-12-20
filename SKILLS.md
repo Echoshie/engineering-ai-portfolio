@@ -13,6 +13,8 @@ Skills practiced in this repo and the project where each was used. Only finished
 | Grounding LLM text in tool output, with a guardrail enforced in code | 01 |
 | Isolating a headless LLM call from project and user settings | 01 |
 | Evaluating LLM output across defined situations | 01 |
+| Building an MCP server with typed tools and testing it in-process and over stdio | 02 |
+| Designing tool output that never presents a partial result as complete | 02 |
 
 ## Machine learning
 | Skill | Project |
@@ -34,9 +36,14 @@ None yet (planned in project 03).
 | Safe parallel file writes on Windows with file locks | 00 |
 | Automated tests with pytest, with a fake process in place of the real agent | 00 |
 | Local web app security: localhost only, host and origin checks, secret masking | 00 |
+| Writing a parser and modal state machine | 02 |
+| Restricting a tool's file access to one folder | 02 |
+| Regression tests for defects found in code review | 02 |
 
 ## Manufacturing domain
 | Skill | Project |
 |---|---|
 | CNC failure modes: heat dissipation, power, overstrain, tool wear | 01 |
 | Physical limit checks next to an ML model | 01 |
+| G-code semantics: modal groups, arcs, work offsets, tool length compensation | 02 |
+| Machining time estimate and rule-based checks on NC programs | 02 |

@@ -1,10 +1,22 @@
-# G-code analyzer MCP server
+# 02 - G-code analyzer (MCP server)
 
-In progress. A parser and modal interpreter for Fanuc-style 3-axis milling programs
-([LinuxCNC G-code docs](https://linuxcnc.org/docs/html/gcode.html) as the written reference),
-a time estimate, risk rules and an MCP server that lets Claude call them.
+A wrong line in a CNC milling program can mean a crashed tool: a rapid move through the
+stock, a cut with the spindle stopped, a tool change without new length compensation. This
+project is an MCP server that lets Claude analyze a 3-axis milling program: estimate the
+machining time, list tool changes and point to risky lines. The numbers and findings come
+from deterministic Python code, not from the model, and whatever could not be timed or
+checked is reported as such.
 
-## Setup (Windows)
+It is a learning and portfolio project, **not a safety tool**. Do not release a program to
+a machine based on its output.
+
+![XY and XZ toolpath of the risky example with flagged moves in red](docs/toolpath.png)
+
+The picture shows `examples/risky_plate.nc`, a synthetic program with deliberate mistakes.
+
+## Setup (Windows, Python 3.13)
+
+Run in this folder:
 
 ```
 python -m venv .venv
@@ -12,18 +24,25 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-## MCP server
+## Usage with Claude Code
 
-`server.py` runs over stdio. Register it with Claude Code from any terminal. Replace
-`<repo>` with the folder of this repository and `<nc-folder>` with the full path of the
-folder that holds your NC files (quote paths that contain spaces):
+Register the server. Replace `<repo>` with the folder of this repository and `<nc-folder>`
+with the full path of the folder that holds your NC files (quote paths with spaces):
 
 ```
 claude mcp add gcode-analyzer -e GCODE_DIR=<nc-folder> -- <repo>\projects\02-gcode-analyzer\.venv\Scripts\python.exe <repo>\projects\02-gcode-analyzer\server.py
 ```
 
-Without `-e GCODE_DIR=...` the server reads the `examples/` folder. Then ask, for
-example: "Analyze risky_plate.nc and list its risks."
+Without `-e GCODE_DIR=...` the server reads `examples/`. Then ask, for example:
+"Analyze risky_plate.nc, list its risks and tool changes."
+
+To draw a program without Claude:
+
+```
+.venv\Scripts\python plot_toolpath.py examples\risky_plate.nc --out docs\toolpath.png
+```
+
+## Tools
 
 | Tool | Returns |
 |---|---|
@@ -31,83 +50,76 @@ example: "Analyze risky_plate.nc and list its risks."
 | `list_risks(file, profile, offset, limit)` | Risks by line (paged), checks that could not be done |
 | `list_tool_changes(file, profile, offset, limit)` | M6 tool changes and their total time |
 
-`profile` is optional: a machine JSON file in the same folder. The default is
-`machine_example.json`, which does not describe a real machine.
+`profile` is an optional machine JSON file in the G-code folder: rapid rate, tool change
+time, feed and spindle limits, stock box, clearance height and optional travel limits. The
+default is [`machine_example.json`](machine_example.json); its values are **illustrative**
+and do not describe a real machine.
 
-File access: only `.nc .tap .gcode .ngc .txt` programs and `.json` profiles inside
-`GCODE_DIR`, up to 2 MB. Absolute paths, `..` and links that leave the folder are rejected.
-Issue messages can quote short pieces of the file, so treat them as data.
-
-`examples/` holds two **synthetic** programs written for this project:
-`clean_plate.nc` (no risk found) and `risky_plate.nc` (deliberate mistakes). Do not run
-either on a machine.
-
-## Python usage
-
-```python
-from interpreter import interpret
-from machine import load_machine
-from risks import check_risks
-from timing import estimate_time
-
-program = interpret(text, skip_block_delete=False)
-machine = load_machine("machine_example.json")
-estimate = estimate_time(program, machine)  # .timed_s, .per_tool, .untimed, .complete
-report = check_risks(program, machine)      # .risks, .unchecked, .complete
-```
-
-## Supported
-
-G0-G3 (XY arcs with I/J or R, helical Z), G4, G17, G20/G21, G90/G91, G91.1, G94,
-G40, G43/G49, G80, G54-G59 (noted only), T, M6, S, F, M0/M1, M3/M4/M5, M7/M8/M9, M2/M30.
-
-Anything else is reported as an issue. `program.incomplete` is then True.
-
-## Assumptions and limitations
-
-- Lengths are in mm, feeds in mm/min.
-- An axis position is `None` until the program sets it. It becomes `None` again after
-  blocks whose end position cannot be known (homing, offset changes, canned cycles,
-  unreadable blocks). M6 makes Z unknown and stops the spindle.
-- Without G20/G21 or G90/G91, mm and G90 are assumed and a warning is reported.
-- G4 `P` without a decimal point is milliseconds, with one it is seconds (Fanuc style).
-  LinuxCNC always reads `P` as seconds.
-- Work offset and tool length values are not applied.
-- G41/G42 moves keep the programmed path, without compensation.
-
-## Machine profile
-
-See `machine_example.json` (illustrative values, not a real machine). `travel_mm` is
-optional. It is compared with **work coordinates**, because the program does not tell where
-the work offset sits in the machine. Enter the limits relative to the work zero.
-
-## Time estimate
-
-- Cutting: path length (including helical Z) / feed, capped at the machine maximum.
-- Rapid: all axes move at once, so the longest axis travel / rapid rate.
-- Plus dwells and a fixed tool change time. Motion to the change position is not included.
-- No acceleration model, so real cycle times are longer. M0/M1 waiting is not included.
-- Moves that cannot be timed are listed in `untimed`, and `complete` is False. This is
-  normal for the first moves of a program and after a tool change.
+The server only reads `.nc .tap .gcode .ngc .txt` programs and `.json` profiles inside
+`GCODE_DIR`, up to 2 MB. Absolute paths, `..` and links leaving the folder are rejected.
+Messages can quote short pieces of a file, so treat them as data.
 
 ## Risk checks
 
-G0 into the stock, low G0 XY move over the stock, cutting with spindle off or without feed,
-cutting after M6 without a new G43, H not matching the tool, travel, feed and spindle
-limits, missing program end. A check that needs an unknown position is listed in `unchecked`.
+- G0 into the stock, or a G0 XY move over it below the clearance height
+- Cutting with the spindle off or without feed
+- Z moves or cuts without tool length compensation; G43 without H; H not matching the tool
+- Travel, feed and spindle limits
+- Missing program end
 
-Limits of these checks:
+## Results
 
-- The stock is not updated as material is removed: a G0 inside an already machined pocket
-  is reported (false positive).
-- The tool is a point. Its diameter is ignored, so near misses at the stock sides are missed.
-- G0 is checked as a straight line. Controls with non-interpolated rapids follow another path.
-- The stock box and travel limits apply to G54. Under other work offsets these checks are
-  listed as unchecked.
-- Programs with `/` lines are checked both with and without them. Time and tool changes are
-  given with the lines run.
-- Tool length compensation means G43 with a non-zero H issued after the last M6.
-- Touching the stock box counts as entering it. A straight upward G0 is treated as a safe
-  retract.
-- Spindle, feed and G43 risks are reported at the first move of each affected run. A tool
-  change or a change of that state starts a new run.
+A headless Claude Code run on `risky_plate.nc` called all three tools and reported:
+
+- time: "at least 15.5 s, 3 moves not timed"
+- 2 tool changes
+- 4 errors and 4 warnings
+
+The second example, `clean_plate.nc`, gives no findings, but still 2 checks that cannot be
+done (unknown start position, unknown Z after a tool change), so it is not called clean.
+Both programs are **synthetic** and written for this project. Do not run them on a machine.
+
+## How it is verified
+
+- `pytest`: small programs with hand-calculated expected values for the parser, arc
+  geometry, timing and risk rules.
+- A regression test for each missed risk or misleading "complete" result found in a code
+  review.
+- MCP tools tested with the SDK client, including rejected paths and one real stdio call.
+
+**Not verified:** the time estimate has never been compared with a real machine or CAM
+software, and the risk checks have not been tried on production programs.
+
+## Dialect assumptions
+
+The written reference is the
+[LinuxCNC G-code documentation](https://linuxcnc.org/docs/html/gcode.html). The target is
+Fanuc-style programs, but **behavior was not verified against a Fanuc manual**.
+
+- G4 `P` without a decimal point is read as milliseconds, with one as seconds, `X` as
+  seconds. LinuxCNC always reads `P` as seconds. A warning is reported.
+- Without G20/G21 or G90/G91, mm and G90 are assumed, with a warning.
+- Lines starting with `/` are run by default; risks are checked both with and without them.
+- M6 stops the spindle and makes the Z position unknown.
+
+Supported: G0-G3 (XY arcs with I/J or R, helical Z), G4, G17, G20/G21, G90/G91, G91.1,
+G94, G40, G43/G49, G80, G54-G59, T, M6, S, F, M0/M1, M3/M4/M5, M7/M8/M9, M2/M30. Anything
+else (canned cycles, cutter compensation, G28/G53/G92, macros, rotary axes) is reported
+and marks the result incomplete.
+
+## Limitations
+
+- **Time:** path length / feed, rapids at full rate with all axes moving at once, dwells and
+  a fixed tool change time. No acceleration model, so real cycles are longer. Waiting at
+  M0/M1 and motion to the tool change position are not included.
+- **Unknown positions:** the start position is never assumed, so the first moves and the
+  first Z move after a tool change are usually not timed or not checked.
+- **Stock** is a box that is not updated as material is removed: a G0 inside a machined
+  pocket is a false positive.
+- **Tool** is a point. Diameter and holder are ignored, so near misses are missed.
+- **G0** is checked as a straight line; machines with non-interpolated rapids take another
+  path. A straight upward G0 is treated as a safe retract.
+- **Offsets:** work offset and tool length values are unknown. The stock box applies to G54
+  only; travel limits are compared in work coordinates, not machine coordinates.
+- Repeated spindle, feed and length compensation findings are reported once, at the first
+  affected move.
