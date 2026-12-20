@@ -11,11 +11,20 @@
   <header>
     <h1>Agent Dashboard</h1>
     <span id="repo"></span>
+    <span id="connection" role="status"></span>
   </header>
   <main>
     <section id="agents-panel" aria-labelledby="agents-title">
       <h2 id="agents-title">Agents</h2>
       <ul id="agents"></ul>
+    </section>
+    <section id="feed-panel" aria-labelledby="feed-title">
+      <div class="row">
+        <h2 id="feed-title">Live events</h2>
+        <button id="clear-filter" type="button" hidden></button>
+      </div>
+      <p id="feed-empty" class="muted">No events yet. Install the hooks, then use Claude Code in this repo.</p>
+      <ol id="feed"></ol>
     </section>
   </main>
   <script type="module" src="/static/app.js"></script>

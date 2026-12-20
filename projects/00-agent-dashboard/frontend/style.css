@@ -54,3 +54,33 @@ section { min-height: 0; overflow: auto; padding: 14px 16px; border-right: 1px s
 .agent:first-child { border-top: 0; padding-top: 0; }
 .tools { font: 12px/1.5 var(--mono); color: var(--muted); }
 .error { color: var(--failed); }
+
+button {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+[hidden] { display: none !important; }
+
+#connection { margin-left: auto; color: var(--muted); }
+#feed-panel .row { justify-content: space-between; min-height: 30px; margin-bottom: 6px; }
+#feed-panel h2 { margin: 0; }
+#feed { list-style: none; margin: 0; padding: 0; }
+.event {
+  display: grid;
+  grid-template-columns: 62px 84px minmax(70px, 130px) minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.event > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event time { font: 12px/1.7 var(--mono); color: var(--muted); }
+.event .who { color: var(--accent); }
+.event .detail { color: var(--muted); }
+.event.failed .what { color: var(--failed); }
