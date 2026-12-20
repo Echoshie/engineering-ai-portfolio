@@ -128,3 +128,17 @@ textarea { width: 100%; padding: 8px; resize: vertical; }
   #feed-panel { max-height: 60vh; }
   #messages { min-height: 160px; max-height: 60vh; }
 }
+
+#attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.chip {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat-panel.dropping { outline: 2px dashed var(--accent); outline-offset: -6px; }
+button:disabled { opacity: 0.5; cursor: default; }

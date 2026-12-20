@@ -5,18 +5,18 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from starlette.datastructures import Headers, MutableHeaders
 
-from . import agents, chat, config
+from . import agents, chat, config, uploads
 from .events import EventLog
 from .transcripts import TranscriptReader
 from .tree import build_tree
@@ -50,6 +50,7 @@ async def follow_events():
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    uploads.remove_old(config.UPLOADS_DIR)
     task = asyncio.create_task(follow_events())
     yield
     task.cancel()
@@ -123,11 +124,22 @@ async def stream_events():
     return StreamingResponse(stream(), media_type="text/event-stream")
 
 
+@app.post("/api/uploads")
+async def post_upload(name: str, request: Request):
+    """The request body is the file itself."""
+    try:
+        return await uploads.save(config.UPLOADS_DIR, name, request.stream())
+    except uploads.UploadError as error:
+        raise HTTPException(400, str(error)) from error
+
+
 class ChatRequest(BaseModel):
     agent: str
     message: str = Field(min_length=1, max_length=20_000)
     session_id: UUID | None = None
     model: Literal["haiku", "sonnet", "opus"] | None = None
+    files: list[Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]] = Field(
+        default=[], max_length=uploads.MAX_FILES)
 
 
 chat_running = False
@@ -148,6 +160,9 @@ async def post_chat(request: ChatRequest):
     known = {a["name"] for a in agents.list_agents(config.REPO_ROOT, config.CLAUDE_HOME) if not a["error"]}
     if request.agent != "main" and (request.agent not in known or request.agent.startswith("-")):
         raise HTTPException(404, "Unknown agent")
+    paths = [uploads.find(config.UPLOADS_DIR, file_id) for file_id in request.files]
+    if None in paths:
+        raise HTTPException(404, "An attached file no longer exists. Attach it again")
     claude = chat.find_claude()
     if not claude:
         raise HTTPException(503, "Claude Code was not found on PATH")
@@ -161,13 +176,15 @@ async def post_chat(request: ChatRequest):
         request.model,
     )
 
+    message = uploads.with_attachments(request.message, paths)
+
     async def stream():
         # Set here, not above: this body never runs if the client is already gone.
         global chat_running
         chat_running = True
         stop_chat.clear()
         session_id, done = None, False
-        events = chat.run(command, request.message, config.REPO_ROOT, stop_chat)
+        events = chat.run(command, message, config.REPO_ROOT, stop_chat)
         try:
             async for event in events:
                 session_id = event.get("session_id") or session_id

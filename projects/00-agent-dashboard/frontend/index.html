@@ -51,9 +51,12 @@
       </div>
       <div id="messages" aria-live="polite"></div>
       <form id="chat-form">
+        <ul id="attachments"></ul>
         <textarea id="chat-input" rows="3" maxlength="20000" aria-label="Message" placeholder="Message this agent"></textarea>
         <div class="row">
-          <span class="muted">Each message uses your Claude plan limits.</span>
+          <button id="attach" type="button" title="You can also drop files here or paste an image">Attach files</button>
+          <input id="file-input" type="file" multiple hidden>
+          <span class="muted">Messages and files use your plan limits.</span>
           <button id="send" type="submit">Send</button>
         </div>
       </form>

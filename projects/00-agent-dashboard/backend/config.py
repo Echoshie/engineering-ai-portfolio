@@ -13,3 +13,4 @@ PORT = int(os.environ.get("AGENT_DASHBOARD_PORT", "8765"))
 
 DATA_DIR = Path(os.environ.get("AGENT_DASHBOARD_DATA", PROJECT_DIR / "data"))
 EVENTS_FILE = DATA_DIR / "events.jsonl"
+UPLOADS_DIR = DATA_DIR / "uploads"
