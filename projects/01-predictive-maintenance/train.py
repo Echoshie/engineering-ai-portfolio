@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -23,6 +24,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 
 SEED = 42
 DATA_PATH = Path(__file__).resolve().parent / "data" / "ai4i2020.csv"
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "model.joblib"
 
 TARGET = "Machine failure"
 AIR = "Air temperature [K]"
@@ -124,8 +126,11 @@ def best_f1_threshold(y_true, proba) -> float:
     return float(thresholds[np.argmax(f1)])
 
 
-def evaluate(name, engineered, X_train, X_test, y_train, y_test) -> dict:
-    """Cross-validate and pick the threshold on train, then score the holdout once."""
+def evaluate(name, engineered, X_train, X_test, y_train, y_test) -> tuple[dict, Pipeline]:
+    """Cross-validate and pick the threshold on train, then score the holdout once.
+
+    The returned pipeline is fitted on the training split only.
+    """
     pipeline = make_pipeline(make_models()[name], engineered)
     folds = list(
         StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED).split(X_train, y_train)
@@ -138,7 +143,7 @@ def evaluate(name, engineered, X_train, X_test, y_train, y_test) -> dict:
     proba = pipeline.fit(X_train, y_train).predict_proba(X_test)[:, 1]
     pred = (proba >= threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_test, pred, labels=[0, 1]).ravel()
-    return {
+    metrics = {
         "model": name,
         "features": "engineered" if engineered else "raw",
         "cv_pr_auc": float(np.mean(fold_ap)),
@@ -154,6 +159,21 @@ def evaluate(name, engineered, X_train, X_test, y_train, y_test) -> dict:
         "fn": int(fn),
         "tp": int(tp),
     }
+    return metrics, pipeline
+
+
+def save_model(metrics: dict, pipeline: Pipeline, path: Path = MODEL_PATH) -> None:
+    """Save the pipeline with its threshold and the holdout metrics that describe it."""
+    names = ["test_pr_auc", "precision", "recall", "f1", "mcc", "tn", "fp", "fn", "tp"]
+    artifact = {
+        "pipeline": pipeline,
+        "model": metrics["model"],
+        "features": metrics["features"],
+        "threshold": metrics["threshold"],
+        "holdout_metrics": {name: metrics[name] for name in names},
+    }
+    path.parent.mkdir(exist_ok=True)
+    joblib.dump(artifact, path)
 
 
 def main() -> None:
@@ -168,13 +188,12 @@ def main() -> None:
     print(f"Train: {len(y_train)} ({y_train.sum()} failures)")
     print(f"Test:  {len(y_test)} ({y_test.sum()} failures)\n")
 
-    results = pd.DataFrame(
-        [
-            evaluate(name, engineered, X_train, X_test, y_train, y_test)
-            for engineered in (False, True)
-            for name in make_models()
-        ]
-    )
+    runs = [
+        evaluate(name, engineered, X_train, X_test, y_train, y_test)
+        for engineered in (False, True)
+        for name in make_models()
+    ]
+    results = pd.DataFrame([metrics for metrics, _ in runs])
     print(results.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
 
     best = results.loc[results["cv_pr_auc"].idxmax()]
@@ -184,7 +203,12 @@ def main() -> None:
     )
     print(f"Holdout confusion matrix: TN={best['tn']} FP={best['fp']} "
           f"FN={best['fn']} TP={best['tp']}")
+    save_model(*runs[best.name])
 
 
 if __name__ == "__main__":
-    main()
+    # Run through the imported module: pickle must store "train.add_engineered", not
+    # "__main__.add_engineered", or predict.py cannot load the model.
+    import train
+
+    train.main()
