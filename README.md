@@ -22,3 +22,9 @@ projects/         one folder per project, each with its own README
 | `researcher` | Researches datasets, methods and libraries; cites sources |
 | `coder` | Writes and runs project code |
 | `reviewer` | Reviews changes for bugs, leakage and readability |
+
+## Projects
+
+| Project | Description |
+|---|---|
+| [Agent Dashboard](projects/00-agent-dashboard) | Local web app to watch and talk to Claude Code agents |
