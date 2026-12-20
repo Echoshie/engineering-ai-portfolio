@@ -23,7 +23,7 @@ from .tree import build_tree
 
 POLL_SECONDS = 0.3
 TREE_SECONDS = 2  # tokens and 'quiet' change without new events
-FEED_SNAPSHOT = 200
+FEED_SNAPSHOT = 2000
 
 log = logging.getLogger(__name__)
 event_log = EventLog(config.EVENTS_FILE)

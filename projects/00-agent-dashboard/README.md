@@ -3,14 +3,17 @@
 A local web app for watching and talking to Claude Code agents. It shows which agents
 exist, which agent started which, what each one is doing now, and how many tokens it used.
 
-![The dashboard after the main session started the reviewer agent](docs/screenshot.jpg)
+![The agent map after the main session started the researcher and reviewer agents](docs/screenshot.jpg)
 
 ## Features
 
-- **Agents:** name, model, description and tools, read from `.claude/agents/*.md`
-- **Sessions:** a tree of each session and its subagents at any depth, with status, current tool and tokens
-- **Live events:** prompts, tool calls and results as they happen; click an agent in the tree to filter
+- **Agent map:** one box per agent and one lane per nesting level. Bright arrows show which agent
+  started which; faint dashed arrows show agents it could start but has not. Running agents glow.
+- **Details:** select a box to see its description, model, tools, current task and tokens, and to
+  filter the event feed
+- **Live events:** prompts, tool calls and results as they happen
 - **Chat:** talk to one agent, with streamed answers, follow-up messages and a stop button
+- **Files:** attach text, code, images or PDF to a message with the button, drag and drop, or paste
 
 ## Setup
 
@@ -40,11 +43,13 @@ session transcripts (tokens, launch data) ───┘       └── chat: cla
 1. **Hooks write to a file, not to the server.** Events are kept while the dashboard is closed.
    Hooks for frequent events run in the background, so they do not slow Claude down. Parallel
    hooks take a file lock, because appends on Windows are not atomic.
-2. **The tree comes from joining two sources.** The hook for a new subagent does not name its
+2. **The map comes from joining two sources.** The hook for a new subagent does not name its
    parent. The subagent's metadata file names the tool call that launched it, and the event log
    knows which agent made that call.
 3. **Chat runs headless Claude Code** (`claude -p --agent <name>`) and forwards its JSON stream.
    Follow-up messages resume the same session.
+4. **Attached files are copied to `data/uploads/`**, and the message tells the agent to open them
+   with its Read tool. Copies are deleted after 7 days, when the server starts.
 
 | Path | Role |
 |---|---|
@@ -53,13 +58,15 @@ session transcripts (tokens, launch data) ───┘       └── chat: cla
 | `backend/tree.py` | Builds the session tree |
 | `backend/transcripts.py` | Reads tokens and metadata; all transcript format knowledge is here |
 | `backend/chat.py` | Runs and stops headless Claude Code |
-| `frontend/` | One page in plain HTML, CSS and JavaScript |
+| `backend/uploads.py` | Checks and stores attached files |
+| `frontend/map.js` | Draws the agent map and side panel |
+| `frontend/chat.js` | Chat and attachments |
 
 ## Usage limits
 
 Watching agents costs nothing. **Every chat message is a real Claude run** and counts toward
-your plan limits. Follow-ups send the whole conversation again, mostly from cache. To limit
-this, one message runs at a time, each run stops after 10 turns, and you can pick a smaller model.
+your plan limits. Follow-ups send the whole conversation again, mostly from cache. Attached
+files also use tokens, and long PDFs and images use the most. To limit this, one message runs at a time, each run stops after 10 turns, and you can pick a smaller model.
 
 ## Security and privacy
 
@@ -71,10 +78,12 @@ this, one message runs at a time, each run stops after 10 turns, and you can pic
 ## Limitations
 
 - Chat starts a new session with the chosen agent. It cannot message a subagent that is already running.
-- The tree only includes sessions started after the hooks were installed.
+- The map only includes sessions started after the hooks were installed.
 - Claude Code does not report whether a subagent succeeded. "Failed" means its launch call failed
   or the session's turn ended with an API error.
 - A session that is killed shows as running until it has been quiet for 15 minutes.
+- Files are limited to 10 MB each and 5 per message. Binary formats such as CAD or Office files are
+  rejected, because agents cannot read them.
 - The transcript format is internal to Claude Code, so an update can break token counts and nesting.
 
 ## Tests

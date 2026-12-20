@@ -10,57 +10,68 @@
 <body>
   <header>
     <h1>Agent Dashboard</h1>
-    <span id="repo"></span>
-    <span id="connection" role="status"></span>
+    <span id="repo" class="muted"></span>
+    <span id="connection" class="muted" role="status"></span>
   </header>
   <main>
-    <section id="agents-panel" aria-labelledby="agents-title">
-      <h2 id="agents-title">Agents</h2>
-      <ul id="agents"></ul>
-    </section>
     <div id="center">
-    <section id="tree-panel" aria-labelledby="tree-title">
-      <h2 id="tree-title">Sessions</h2>
-      <p id="tree-empty" class="muted">Sessions appear here after their first hook event.</p>
-      <ul id="tree"></ul>
-    </section>
-    <section id="feed-panel" aria-labelledby="feed-title">
-      <div class="row">
-        <h2 id="feed-title">Live events</h2>
-        <button id="clear-filter" type="button" hidden></button>
-      </div>
-      <p id="feed-empty" class="muted">No events yet. Install the hooks, then use Claude Code in this repo.</p>
-      <ol id="feed"></ol>
-    </section>
-    </div>
-    <section id="chat-panel" aria-labelledby="chat-title">
-      <div class="row">
-        <h2 id="chat-title">Chat</h2>
-        <button id="new-chat" type="button">New chat</button>
-      </div>
-      <div class="row">
-        <label>Agent <select id="chat-agent"></select></label>
-        <label>Model
-          <select id="chat-model">
-            <option value="">Agent default</option>
-            <option value="haiku">haiku</option>
-            <option value="sonnet">sonnet</option>
-            <option value="opus">opus</option>
-          </select>
-        </label>
-      </div>
-      <div id="messages" aria-live="polite"></div>
-      <form id="chat-form">
-        <ul id="attachments"></ul>
-        <textarea id="chat-input" rows="3" maxlength="20000" aria-label="Message" placeholder="Message this agent"></textarea>
+      <section id="map-panel" aria-labelledby="map-title">
         <div class="row">
-          <button id="attach" type="button" title="You can also drop files here or paste an image">Attach files</button>
-          <input id="file-input" type="file" multiple hidden>
-          <span class="muted">Messages and files use your plan limits.</span>
-          <button id="send" type="submit">Send</button>
+          <h2 id="map-title">Agent map</h2>
+          <select id="session-select" aria-label="Session"></select>
+          <span id="session-task" class="muted"></span>
         </div>
-      </form>
-    </section>
+        <div id="map-canvas">
+          <svg id="map-edges" aria-hidden="true">
+            <defs>
+              <marker id="arrow" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 8 4 0 8z"/></marker>
+              <marker id="arrow-used" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="11" markerHeight="11" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 8 4 0 8z"/></marker>
+            </defs>
+          </svg>
+          <div id="lanes"></div>
+        </div>
+      </section>
+      <section id="feed-panel" aria-labelledby="feed-title">
+        <div class="row">
+          <h2 id="feed-title">Live events</h2>
+          <button id="clear-filter" type="button" hidden></button>
+        </div>
+        <p id="feed-empty" class="muted"></p>
+        <ol id="feed"></ol>
+      </section>
+    </div>
+    <aside>
+      <section id="counters" aria-label="Agents in this session by status"></section>
+      <section id="details" aria-label="Selected agent"></section>
+      <section id="chat-panel" aria-labelledby="chat-title">
+        <div class="row">
+          <h2 id="chat-title">Chat</h2>
+          <button id="new-chat" type="button">New chat</button>
+        </div>
+        <div class="row">
+          <label>Agent <select id="chat-agent"></select></label>
+          <label>Model
+            <select id="chat-model">
+              <option value="">Agent default</option>
+              <option value="haiku">haiku</option>
+              <option value="sonnet">sonnet</option>
+              <option value="opus">opus</option>
+            </select>
+          </label>
+        </div>
+        <div id="messages" aria-live="polite"></div>
+        <form id="chat-form">
+          <ul id="attachments"></ul>
+          <textarea id="chat-input" rows="3" maxlength="20000" aria-label="Message" placeholder="Message this agent"></textarea>
+          <div class="row">
+            <button id="attach" type="button" title="You can also drop files here or paste an image">Attach files</button>
+            <input id="file-input" type="file" multiple hidden>
+            <span class="muted">Messages and files use your plan limits.</span>
+            <button id="send" type="submit">Send</button>
+          </div>
+        </form>
+      </section>
+    </aside>
   </main>
   <script type="module" src="/static/app.js"></script>
 </body>
