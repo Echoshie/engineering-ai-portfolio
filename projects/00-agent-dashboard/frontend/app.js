@@ -91,6 +91,48 @@ function setFilter(next) {
 }
 $("clear-filter").addEventListener("click", () => setFilter(null));
 
+// ---------- Session tree ----------
+
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
+function tokenText(tokens) {
+  if (!tokens) return "";
+  const share = tokens.input ? Math.round((100 * tokens.cached) / tokens.input) : 0;
+  return `${compact.format(tokens.input)} in (${share}% cached), ${compact.format(tokens.output)} out`;
+}
+
+function treeNode(node, sessionId) {
+  const isRoot = node.id === sessionId;
+  const item = el("li", "node");
+  const head = el("div", "row");
+  const name = el("button", "link", node.name);
+  name.title = "Show only this agent's events";
+  name.addEventListener("click", () => setFilter({
+    label: isRoot ? `${node.name} in ${sessionId.slice(0, 8)}` : `${node.name} ${node.id.slice(0, 8)}`,
+    matches: (e) => e.session_id === sessionId && (isRoot ? !e.agent_id : e.agent_id === node.id),
+  }));
+  head.append(el("span", `status ${node.status}`, node.status), name);
+  if (isRoot) head.append(el("code", "muted", sessionId.slice(0, 8)));
+  if (node.model) head.append(el("span", "tag", node.model));
+  head.append(el("span", "task", node.task));
+  item.append(head);
+
+  const now = node.current && `Now: ${toolName(node.current.tool)} ${node.current.summary}`;
+  const facts = [now, `${node.tool_calls} tool ${node.tool_calls === 1 ? "call" : "calls"}`, tokenText(node.tokens)];
+  item.append(el("p", "facts", facts.filter(Boolean).join("  ·  ")));
+  if (node.children.length) {
+    const children = el("ul");
+    children.append(...node.children.map((child) => treeNode(child, sessionId)));
+    item.append(children);
+  }
+  return item;
+}
+
+function renderTree(sessions) {
+  $("tree").replaceChildren(...sessions.map((session) => treeNode(session, session.id)));
+  $("tree-empty").hidden = sessions.length > 0;
+}
+
 function connect() {
   const source = new EventSource("/api/events");
   const status = (text) => { $("connection").textContent = text; };
@@ -100,6 +142,7 @@ function connect() {
     events = JSON.parse(message.data);
     renderFeed();
   });
+  source.addEventListener("tree", (message) => renderTree(JSON.parse(message.data)));
   source.addEventListener("events", (message) => {
     events = events.concat(JSON.parse(message.data)).slice(-2000);
     renderFeed();

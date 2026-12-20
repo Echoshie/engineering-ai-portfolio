@@ -43,6 +43,9 @@ def test_record_masks_secrets_and_drops_output():
     assert record["summary"] == "API_KEY=*** run"
     assert "private" not in json.dumps(record)
     assert clean("curl -H 'Authorization: Bearer xyz'") == "curl -H 'Authorization: Bearer ***'"
+    assert clean("tool --api-key abc") == "tool --api-key ***"
+    assert clean('{"password": "abc"}') == '{"password": "***"}'
+    assert clean("show token counts") == "show token counts"
     assert clean("use sk-ant-123 now") == "use *** now"
 
 

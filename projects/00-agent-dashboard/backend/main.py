@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import logging
+import time
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
@@ -12,16 +14,33 @@ from fastapi.staticfiles import StaticFiles
 
 from . import agents, config
 from .events import EventLog
+from .transcripts import TranscriptReader
+from .tree import build_tree
 
 POLL_SECONDS = 0.3
+TREE_SECONDS = 2  # tokens and 'quiet' change without new events
 FEED_SNAPSHOT = 200
 
+log = logging.getLogger(__name__)
 event_log = EventLog(config.EVENTS_FILE)
 
 
+reader = TranscriptReader()
+tree: list[dict] = []
+
+
 async def follow_events():
+    global tree
+    last_build = 0.0
     while True:
-        event_log.poll()
+        try:
+            added = event_log.poll()
+            if added or time.monotonic() - last_build > TREE_SECONDS:
+                # File reads run in a thread so a large transcript cannot stall the server.
+                tree = await asyncio.to_thread(build_tree, list(event_log.events), reader)
+                last_build = time.monotonic()
+        except Exception:
+            log.exception("Could not update the live view")
         await asyncio.sleep(POLL_SECONDS)
 
 
@@ -68,12 +87,16 @@ def sse(name: str, data) -> str:
 
 @app.get("/api/events")
 async def stream_events():
-    """Server-sent events: one snapshot, then each batch of new events."""
+    """Server-sent events: one snapshot, then new events and tree changes."""
 
     async def stream():
         seen = event_log.total
         yield sse("snapshot", list(event_log.events)[-FEED_SNAPSHOT:])
+        sent_tree = None
         while True:
+            if tree != sent_tree:
+                sent_tree = tree
+                yield sse("tree", sent_tree)
             await asyncio.sleep(POLL_SECONDS)
             new = event_log.since(seen)
             seen = event_log.total

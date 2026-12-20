@@ -21,9 +21,11 @@ LOCK_TIMEOUT_S = 2.0
 # The one input field per tool that best says what the call is about.
 SUMMARY_FIELDS = ("description", "command", "file_path", "pattern", "query", "url", "skill", "path")
 
+_NAME = r"[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization)[\w-]*"
+# Matches NAME=value, "name": value and --name value, but not plain words like "token counts".
 SECRET = re.compile(
-    r"(?i)(\b[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization)[\w-]*[\"']?\s*[=:\s]\s*(?:bearer\s+)?)"
-    r"[^\s\"']+|\b(?:sk-|ghp_|github_pat_|xox[bp]-)[\w-]+"
+    rf"(?i)((?:\b{_NAME}[\"']?\s*[=:]|--{_NAME}\s)\s*(?:bearer\s+)?[\"']?)[^\s\"']+"
+    r"|\b(?:sk-|ghp_|github_pat_|xox[bp]-)[\w-]+"
 )
 
 
