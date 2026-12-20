@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2328">
+<rect width="900" height="330" fill="#ffffff"/>
+<rect x="20" y="50" width="260" height="190" rx="8" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="36" y="80" font-weight="bold">1. Machine state</text>
+<text x="36" y="112" xml:space="preserve">UDI 4852, type L</text>
+<text x="36" y="138" xml:space="preserve">temp. difference 8.4 K</text>
+<text x="36" y="164" xml:space="preserve">speed 1363 rpm</text>
+<text x="36" y="190" xml:space="preserve">torque 51.8 Nm</text>
+<text x="36" y="216" xml:space="preserve">tool wear 90 min</text>
+<rect x="320" y="50" width="260" height="190" rx="8" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="336" y="80" font-weight="bold">2. predict.py (numbers)</text>
+<text x="336" y="112" xml:space="preserve">risk score 0.703</text>
+<text x="336" y="138" xml:space="preserve">threshold 0.467: ALARM</text>
+<text x="336" y="164" xml:space="preserve">heat dissipation: violated</text>
+<text x="336" y="190" xml:space="preserve">  8.4 K &lt; 8.6 K</text>
+<text x="336" y="216" xml:space="preserve">  1363 rpm &lt; 1380 rpm</text>
+<rect x="620" y="50" width="260" height="190" rx="8" fill="#f6f8fa" stroke="#8c959f"/>
+<text x="636" y="80" font-weight="bold">3. report.py (text)</text>
+<text x="636" y="112" xml:space="preserve">Claude writes the report</text>
+<text x="636" y="138" xml:space="preserve">from the JSON only,</text>
+<text x="636" y="164" xml:space="preserve">with no tools.</text>
+<text x="636" y="190" xml:space="preserve">Code rejects numbers that</text>
+<text x="636" y="216" xml:space="preserve">are not in the JSON.</text>
+<path d="M288 145h24m-8 -7l8 7l-8 7" fill="none" stroke="#1f2328" stroke-width="2"/>
+<path d="M588 145h24m-8 -7l8 7l-8 7" fill="none" stroke="#1f2328" stroke-width="2"/>
+<text x="20" y="28" font-size="18" font-weight="bold">From machine state to checked maintenance report (test row, synthetic data)</text>
+<text x="20" y="278">Report excerpt: "The heat dissipation check is violated. [...] Here the temperature difference is 8.4 K</text>
+<text x="20" y="302">and speed is 1363 rpm, so both conditions are met. The model and the rules agree."</text>
+</svg>

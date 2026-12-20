@@ -5,6 +5,8 @@ Binary classification of `Machine failure` on the UCI AI4I 2020 dataset.
 **The dataset is synthetic.** The scores below do not show that any of these models
 would work on a real machine.
 
+![A test row goes through the prediction tool to a checked maintenance report](docs/demo.svg)
+
 ## Data
 
 - [AI4I 2020 Predictive Maintenance Dataset](https://doi.org/10.24432/C5HS5C), UCI Machine
@@ -163,3 +165,28 @@ The target is used as published; no rows are relabelled or dropped.
 - Random and tool-wear failures are largely stochastic in the generator, which limits
   achievable recall.
 - One holdout split and one seed; no probability calibration.
+
+## Report evaluation
+
+`evaluate_reports.py` picks one test row for each of 8 situations and checks what the report
+says. It makes real Claude calls:
+
+```powershell
+.venv\Scripts\python evaluate_reports.py
+```
+
+One run with Sonnet:
+
+| Case | UDI | Calls | Number check | Wording check |
+|---|---|---|---|---|
+| [Healthy](docs/evaluation/healthy.md) | 2 | 1 | passed | passed |
+| [Tool wear warning](docs/evaluation/wear_warning.md) | 77 | 1 | passed | passed |
+| [Overstrain](docs/evaluation/overstrain.md) | 243 | 1 | passed | passed |
+| [Power](docs/evaluation/power.md) | 381 | 1 | passed | passed |
+| [Near a limit](docs/evaluation/near_limit.md) | 406 | 1 | passed | passed |
+| [Missed failure](docs/evaluation/missed_failure.md) | 1997 | 1 | passed | passed |
+| [Model and rules disagree](docs/evaluation/disagreement.md) | 3795 | 1 | passed | passed |
+| [Heat dissipation](docs/evaluation/heat_dissipation.md) | 3807 | 1 | passed | passed |
+
+This is one run per case, so it says nothing about how often a report would fail. The wording
+checks look for keywords and do not judge whether the advice is good.

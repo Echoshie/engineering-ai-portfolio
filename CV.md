@@ -16,3 +16,18 @@ When several AI agents work on one task, it quickly becomes hard to see who is d
 local dashboard with Python and FastAPI that shows which Claude Code agent started which, what each one
 is doing right now and how many tokens it uses. Next, I am connecting agents like these to manufacturing
 problems, starting with predictive maintenance for CNC machines.
+
+## 01 Predictive maintenance
+
+**CV bullets**
+- Built a machine-failure classifier with Python and scikit-learn on a synthetic CNC benchmark
+  (AI4I 2020, 3.4 % failures), catching 55 of 68 test failures with 2 false alarms (PR-AUC 0.895).
+- Added an LLM maintenance report with Claude, grounded in model output and physical limit checks,
+  with a code guardrail that rejects numbers missing from the data; 8 of 8 test situations passed.
+
+**LinkedIn draft**
+
+A language model can write a convincing maintenance report, and it can also invent the numbers in it.
+In my predictive maintenance project, Python computes the failure risk and the physical limit checks,
+Claude only writes the text, and code rejects any report with a number that is not in the data (the
+dataset is synthetic, so this shows the method, not performance on a real machine).

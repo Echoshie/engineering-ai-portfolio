@@ -10,9 +10,17 @@ Skills practiced in this repo and the project where each was used. Only finished
 | Custom subagents with defined roles and tools | 00 |
 | Running Claude Code headless and parsing its JSON stream | 00 |
 | Usage limits for agents: turn limits, one run at a time, model choice | 00 |
+| Grounding LLM text in tool output, with a guardrail enforced in code | 01 |
+| Isolating a headless LLM call from project and user settings | 01 |
+| Evaluating LLM output across defined situations | 01 |
 
 ## Machine learning
-None yet (project 01 is in progress).
+| Skill | Project |
+|---|---|
+| Classification on imbalanced data: PR-AUC, precision, recall, decision threshold | 01 |
+| Cross-validation and model selection without touching the holdout | 01 |
+| Preventing data leakage, with a test for it | 01 |
+| Physics-based feature engineering (scikit-learn pipelines) | 01 |
 
 ## Computer vision
 None yet (planned in project 03).
@@ -28,4 +36,7 @@ None yet (planned in project 03).
 | Local web app security: localhost only, host and origin checks, secret masking | 00 |
 
 ## Manufacturing domain
-None yet (project 01 is in progress).
+| Skill | Project |
+|---|---|
+| CNC failure modes: heat dissipation, power, overstrain, tool wear | 01 |
+| Physical limit checks next to an ML model | 01 |
