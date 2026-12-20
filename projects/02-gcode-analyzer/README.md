@@ -102,6 +102,12 @@ Limits of these checks:
   is reported (false positive).
 - The tool is a point. Its diameter is ignored, so near misses at the stock sides are missed.
 - G0 is checked as a straight line. Controls with non-interpolated rapids follow another path.
+- The stock box and travel limits apply to G54. Under other work offsets these checks are
+  listed as unchecked.
+- Programs with `/` lines are checked both with and without them. Time and tool changes are
+  given with the lines run.
+- Tool length compensation means G43 with a non-zero H issued after the last M6.
 - Touching the stock box counts as entering it. A straight upward G0 is treated as a safe
   retract.
-- Spindle, feed and G43 risks are reported at the first move of each affected run.
+- Spindle, feed and G43 risks are reported at the first move of each affected run. A tool
+  change or a change of that state starts a new run.

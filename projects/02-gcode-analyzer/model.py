@@ -36,6 +36,8 @@ class Move:
     h: int | None
     work_offset: str  # "G54".."G59", offsets are not applied
     arc: Arc | None = None  # None for lines and for arcs that could not be computed
+    axes: str = ""  # axis words of the block, e.g. "XZ"
+    position_lost: bool = False  # an unknown axis is not just the program start or M6
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,8 @@ class Program:
     moves: list[Move] = field(default_factory=list)
     events: list[Event] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
+    # Same program with the "/" lines skipped, set only if it has such lines.
+    block_skipped: "Program | None" = None
 
     @property
     def incomplete(self) -> bool:

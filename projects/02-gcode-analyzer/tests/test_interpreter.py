@@ -189,8 +189,8 @@ def test_canned_cycle_is_modal():
 
 def test_program_end():
     program = interpret("G21 G90\nM30\n(note)\n%\n(a) G0 X1")
-    assert not program.moves and codes(program) == ["code_after_end"]
-    assert codes(interpret("G21")) == ["no_program_end"]
+    assert not program.moves and codes(program) == ["code_after_end", "no_moves"]
+    assert codes(interpret("G21")) == ["no_moves", "no_program_end"]
     assert program.issues[0].line == 5
 
 

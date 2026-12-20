@@ -54,7 +54,7 @@ def test_tool_list():
 
 def test_clean_example_has_no_risks_but_says_it_is_partial(examples):
     result = data("analyze_program", file="clean_plate.nc")
-    assert result["risks"]["total"] == 0 and result["risks"]["unchecked"] > 0
+    assert result["risks"]["total"] == 0 and result["risks"]["unchecked_expected"]["total"] > 0
     assert "not a clean result" in result["risks"]["summary"]
     assert result["time"]["summary"].startswith("at least ")
     assert not result["complete"]
@@ -102,7 +102,7 @@ def test_uninterpreted_code_is_not_called_a_lower_bound(folder):
 def test_long_lists_are_cut_with_totals(folder):
     (folder / "many.nc").write_text("G21 G90\n" + "E1\n" * 50 + "M30\n")
     issues = data("analyze_program", file="many.nc")["issues"]
-    assert issues["total"] == 50 and issues["groups"][0]["count"] == 50
+    assert issues["total"] == 51 and issues["groups"][0]["count"] == 50  # plus no_moves
     assert len(issues["groups"][0]["first_lines"]) == 10
 
 

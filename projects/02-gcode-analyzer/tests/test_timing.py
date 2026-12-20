@@ -27,8 +27,9 @@ def test_full_program_by_hand():
     assert result.program_stops == 1
 
 
-def test_complete_when_nothing_is_missing():
-    assert time_of("T1 M6\nG4 X1").complete
+def test_not_complete_without_moves():
+    assert time_of("G0 X0 Y0 Z0\nG0 X1").untimed  # the first move is never timed
+    assert not time_of("T1 M6\nG4 X1").complete  # no moves
 
 
 def test_arc_and_helix_length():

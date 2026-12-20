@@ -26,7 +26,11 @@ MAX_LINES_SHOWN = 10
 MAX_GROUPS = 10
 MAX_MESSAGE = 120  # messages can quote file content
 # Issues that only leave moves out of the estimate: the timed part is still a lower bound.
-MISSING_ONLY = {"unknown_position", "no_feed", "bad_arc", "unsupported_plane"}
+MISSING_MOVES = {
+    "unknown_position", "no_feed", "bad_arc", "unsupported_plane", "no_moves", "no_program_end",
+}
+# Of those, the ones that cannot hide a tool change.
+KEEPS_TOOL_CHANGES = MISSING_MOVES - {"no_moves", "no_program_end"}
 
 Offset = Annotated[int, Field(ge=0, description="Number of entries to skip")]
 Limit = Annotated[int, Field(ge=1, le=100, description="Maximum entries to return")]
@@ -108,21 +112,27 @@ def grouped(entries: list[tuple[dict, int]]) -> dict[str, Any]:
     }
 
 
-def only_missing_moves(program: Program) -> bool:
-    return all(i.code in MISSING_ONLY for i in program.issues if i.incomplete)
+def only_issues(program: Program, codes: set[str]) -> bool:
+    return all(i.code in codes for i in program.issues if i.incomplete)
 
 
 def time_summary(program: Program, time: TimeEstimate) -> str:
     seconds, missing = f"{time.timed_s:.1f} s", len(time.untimed)
     if time.complete:
         text = f"{seconds} (no acceleration model, the real cycle is longer)"
-    elif only_missing_moves(program):
-        text = f"at least {seconds}, {missing} moves not timed"
-    else:
+    elif not only_issues(program, MISSING_MOVES):
         text = (
             f"partial estimate {seconds}, NOT the program time: parts of the program were not "
             f"interpreted, {missing} known moves not timed"
         )
+    elif not program.moves:
+        text = f"no moves found, {seconds} of dwells and tool changes is not a program time"
+    else:
+        text = f"at least {seconds}, {missing} moves not timed"
+    if any(i.code == "no_program_end" for i in program.issues):
+        text += "; no M2/M30, the file may be cut off"
+    if program.block_skipped:
+        text += "; timed with the / (block delete) lines run, skipping them can change it"
     if time.program_stops:
         text += f"; waiting at {time.program_stops} program stops not included"
     return text
@@ -134,9 +144,13 @@ def risk_summary(program: Program, report: RiskReport) -> str:
         return f"{found} (point tool, stock not updated during cutting)"
     gaps = []
     if report.unchecked:
-        gaps.append(f"{len(report.unchecked)} checks could not be done")
-    if program.incomplete:
-        gaps.append("parts of the program were not interpreted")
+        expected = sum(u.expected for u in report.unchecked)
+        gaps.append(
+            f"{len(report.unchecked)} checks could not be done ({expected} expected from the "
+            f"unknown start or Z after M6, {len(report.unchecked) - expected} other)"
+        )
+    if program.incomplete or (program.block_skipped and program.block_skipped.incomplete):
+        gaps.append("the program is not fully covered (see issues)")
     return f"{found} in what could be checked, but {' and '.join(gaps)}: not a clean result"
 
 
@@ -173,7 +187,16 @@ def analyze_program(file: str, profile: str | None = None) -> dict[str, Any]:
             "summary": risk_summary(program, report),
             "total": len(report.risks),
             "by_code": dict(Counter(r.code for r in report.risks)),
-            "unchecked": len(report.unchecked),
+            "unchecked_expected": grouped(
+                [({"check": u.check}, u.line) for u in report.unchecked if u.expected]
+            ),
+            "unchecked_other": grouped(
+                [
+                    ({"check": u.check, "reason": u.reason}, u.line)
+                    for u in report.unchecked
+                    if not u.expected
+                ]
+            ),
         },
         "issues": grouped(
             [
@@ -197,6 +220,7 @@ def list_risks(
     report = check_risks(program, machine)
     risks = [
         {"line": r.line, "severity": r.severity, "code": r.code, "message": r.message}
+        | ({"block_delete": r.block_delete} if r.block_delete else {})
         for r in report.risks
     ]
     return {
@@ -204,7 +228,10 @@ def list_risks(
         "complete": report.complete,
         "risks": page(risks, offset, limit),
         "unchecked": grouped(
-            [({"check": u.check, "reason": u.reason}, u.line) for u in report.unchecked]
+            [
+                ({"check": u.check, "reason": u.reason, "expected": u.expected}, u.line)
+                for u in report.unchecked
+            ]
         ),
     }
 
@@ -221,13 +248,15 @@ def list_tool_changes(
         for e in program.events
         if isinstance(e, ToolChange)
     ]
-    complete = only_missing_moves(program)
+    complete = only_issues(program, KEEPS_TOOL_CHANGES)
     summary = f"{len(changes)} tool changes"
     if not complete:
         summary = (
             f"at least {summary}: parts of the program were not interpreted, "
             "see analyze_program issues"
         )
+    if program.block_skipped:
+        summary += "; listed with the / (block delete) lines run"
     return {
         "summary": summary,
         "complete": complete,

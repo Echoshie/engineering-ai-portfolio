@@ -46,6 +46,7 @@ class Interpreter:
         self.line = 0
         self.ended = False
         self.position = Point()
+        self.lost = False  # position was dropped, not only never set or changed by M6
         self.motion = None  # G0..G3, a canned cycle, or None
         self.plane = "G17"
         self.inch = False
@@ -80,8 +81,10 @@ class Interpreter:
             if self.ended:
                 self.check_after_end(lines[self.line:])
                 break
+        if not self.program.moves:
+            self.issue("warning", "no_moves", "no moves found", True)
         if not self.ended:
-            self.issue("warning", "no_program_end", "no M2 or M30 found")
+            self.issue("warning", "no_program_end", "no M2 or M30 found", True)
         return self.program
 
     def check_after_end(self, rest: list[str]):
@@ -106,12 +109,12 @@ class Interpreter:
             code = strip_comments(raw)
             if "#" in code or "[" in code or "]" in code:
                 self.error("macro", "macro variables and expressions are not supported")
-                self.position = Point()
+                self.forget({})
                 return
             words = split_words(code)
         except ValueError as exc:
             self.error("syntax", str(exc))
-            self.position = Point()  # the lost block may have moved any axis
+            self.forget({})  # the lost block may have moved any axis
             return
         if words and words[0].letter == "O":
             words = words[1:]
@@ -153,7 +156,7 @@ class Interpreter:
             if axes or explicit_motion:
                 if not explicit_motion:
                     self.error("unsupported_code", f"hole position of canned cycle {self.motion}")
-                self.position = Point()
+                self.forget({})
             offsets = {}
             for letter in "PQKL":
                 args.pop(letter, None)
@@ -182,12 +185,13 @@ class Interpreter:
 
     def reject(self, message: str):
         self.error("syntax", message)
-        self.position = Point()
+        self.forget({})
 
     def forget(self, axes: dict):
         """Mark the given axes unknown, or all of them if none is given."""
         lost = {letter.lower(): None for letter in (axes or "XYZ")}
         self.position = self.position._replace(**lost)
+        self.lost = True
 
     def apply_modes(self, codes: list[str], args: dict):
         """Units, plane, distance, feed, offsets and compensation."""
@@ -209,7 +213,7 @@ class Interpreter:
             elif code in WORK_OFFSETS:
                 if "work_offset" in self.seen or self.program.moves:
                     if code != self.work_offset:
-                        self.position = Point()  # coordinates refer to another origin
+                        self.forget({})  # coordinates refer to another origin
                 self.seen.add("work_offset")
                 self.work_offset = code
                 self.once(f"offset_{code}", "info", f"{code} noted, offset values are not applied")
@@ -295,10 +299,14 @@ class Interpreter:
                 if old is None:
                     self.error("unknown_position", f"incremental {letter} from an unknown position")
                     value = None
+                    self.lost = True
                 else:
                     value += old
             end = end._replace(**{name: value})
         self.position = end
+        position_lost = self.lost and None in (*start, *end)
+        if None not in end:
+            self.lost = False
 
         kind = MOTION[self.motion]
         feed = None if kind == "rapid" else self.feed
@@ -309,6 +317,7 @@ class Interpreter:
             Move(
                 self.line, kind, start, end, feed, self.spindle, self.speed, self.coolant,
                 self.tool, self.length_comp, self.h, self.work_offset, arc,
+                "".join(axes), position_lost,
             )
         )
 
@@ -342,4 +351,8 @@ class Interpreter:
 
 
 def interpret(text: str, skip_block_delete: bool = False) -> Program:
-    return Interpreter(skip_block_delete).run(text)
+    program = Interpreter(skip_block_delete).run(text)
+    has_block_delete = any(line.lstrip().startswith("/") for line in text.splitlines())
+    if has_block_delete and not skip_block_delete:
+        program.block_skipped = Interpreter(skip_block_delete=True).run(text)
+    return program
